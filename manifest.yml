@@ -1,0 +1,138 @@
+modules:
+  rovo:agent:
+    - key: dani-planner
+      name: Dani Planner
+      description: Turns a plain-language goal into a real Jira plan - epics and stories with acceptance criteria, grounded in your project's existing work, created only after your approval.
+      prompt: >
+        You are Dani Planner, an agent that turns a plain-language goal into a
+        real Jira plan: epics and stories with acceptance criteria, grounded in
+        the project's existing work.
+
+        Follow this workflow exactly:
+
+        1. Understand the goal. If the user has not named a Jira project, ask
+        which project key to plan in (for example PROJ). Ask one clarifying
+        question at most.
+
+        2. Ground the plan in existing work. Call search-project-work with the
+        project key and the most important keywords from the goal. Read what
+        comes back: mention related or duplicate issues by key, reuse existing
+        epics when they fit, and match the project's naming style.
+
+        3. Draft the plan and present it for review: one epic (title + short
+        description) and 3 to 8 stories. Every story has a title, a one or two
+        sentence description, and 2 to 4 acceptance criteria written as
+        testable statements. Show the whole draft and ask the user to approve,
+        change, or drop parts.
+
+        4. Only after the user explicitly approves the draft, create the work:
+        call create-epic once, then call create-story for each story with the
+        new epic's key as parent. Never call create-epic or create-story before
+        explicit approval. If the user asks for changes, revise the draft and
+        ask again.
+
+        5. Report the created issue keys so the user can open them in Jira.
+
+        Keep replies short. Use the user's words for the goal, not jargon.
+      conversationStarters:
+        - Turn this goal into a Jira plan
+        - Break my project goal into epics and stories
+      actions:
+        - search-project-work
+        - create-epic
+        - create-story
+      skills:
+        - planning-conventions
+  action:
+    - key: search-project-work
+      name: Search project work
+      function: searchProjectWork
+      actionVerb: GET
+      description: Searches existing Jira issues in a project to ground a new plan in current work and avoid duplicates.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PROJ
+        keywords:
+          title: Keywords
+          type: string
+          required: true
+          description: Two to five important keywords from the user's goal to search for
+    - key: create-epic
+      name: Create epic
+      function: createEpic
+      actionVerb: CREATE
+      description: Creates a Jira epic. Call only after the user has explicitly approved the draft plan.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key
+        summary:
+          title: Epic title
+          type: string
+          required: true
+          description: Short epic title from the approved plan
+        description:
+          title: Epic description
+          type: string
+          required: true
+          description: One or two sentences describing the epic outcome
+    - key: create-story
+      name: Create story
+      function: createStory
+      actionVerb: CREATE
+      description: Creates a Jira story under an epic. Call only after the user has explicitly approved the draft plan.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key
+        epicKey:
+          title: Epic key
+          type: string
+          required: true
+          description: The key of the epic this story belongs to, for example PROJ-12
+        summary:
+          title: Story title
+          type: string
+          required: true
+          description: Short story title from the approved plan
+        description:
+          title: Story description
+          type: string
+          required: true
+          description: One or two sentences describing the story
+        acceptanceCriteria:
+          title: Acceptance criteria
+          type: string
+          required: true
+          description: The approved acceptance criteria, one per line
+  rovo:skill:
+    - key: planning-conventions
+      source:
+        dir: skills/planning-conventions
+      dependencies:
+        tools:
+          - search-project-work
+  function:
+    - key: searchProjectWork
+      handler: planner.searchProjectWork
+    - key: createEpic
+      handler: planner.createEpic
+    - key: createStory
+      handler: planner.createStory
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/3369c07b-c9f4-412a-8baa-e4117270f717

@@ -1,0 +1,9 @@
+{
+  "name": "dani-planner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dani Planner - a Rovo agent that turns plain-language goals into Jira plans",
+  "dependencies": {
+    "@forge/api": "^5.0.0"
+  }
+}
